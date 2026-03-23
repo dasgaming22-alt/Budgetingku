@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budggt — Kelola Keuangan Pribadi</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #252a3a;
+    --accent: #6EE7B7;
+    --accent2: #60A5FA;
+    --accent3: #F472B6;
+    --accent4: #FBBF24;
+    --text: #f0f4ff;
+    --muted: #5b6380;
+    --danger: #F87171;
+    --success: #34D399;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(110,231,183,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,231,183,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none; z-index:0;
+  }
+
+  /* ── SETUP SCREEN ── */
+  #setup-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .setup-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 40px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .setup-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .setup-logo-dot {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 14px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .setup-sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 32px;
+  }
+  .setup-step {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .setup-step strong { color: var(--text); display: block; margin-bottom: 4px; font-size: 14px; }
+  .setup-step code {
+    background: var(--bg);
+    color: var(--accent);
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  .setup-divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 20px 0;
+    color: var(--muted); font-size: 12px;
+  }
+  .setup-divider::before, .setup-divider::after {
+    content:''; flex:1; height:1px; background: var(--border);
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    position: relative; z-index:1;
+  }
+  .sidebar {
+    grid-row: 1/3;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: sticky; top:0; height:100vh;
+    overflow-y: auto;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 22px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    margin-bottom: 28px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-dot {
+    width:8px; height:8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.6; transform:scale(0.8); }
+  }
+  .nav-label {
+    font-size:10px; text-transform:uppercase;
+    letter-spacing:1.5px; color:var(--muted);
+    font-weight:500; padding:12px 12px 4px;
+  }
+  .nav-item {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; border-radius:10px;
+    cursor:pointer; color:var(--muted);
+    font-size:14px; font-weight:400;
+    transition:all 0.2s;
+    border:1px solid transparent;
+  }
+  .nav-item:hover { background:var(--surface2); color:var(--text); }
+  .nav-item.active {
+    background:rgba(110,231,183,0.08);
+    color:var(--accent);
+    border-color:rgba(110,231,183,0.15);
+    font-weight:500;
+  }
+  .nav-icon { font-size:16px; width:20px; text-align:center; }
+  .header {
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    padding:16px 32px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .header-title {
+    font-family:'Syne', sans-serif;
+    font-size:18px; font-weight:700;
+  }
+  .header-actions { display:flex; gap:10px; align-items:center; }
+  .btn {
+    padding:9px 18px; border-radius:10px;
+    font-family:'DM Sans', sans-serif;
+    font-size:13px; font-weight:500;
+    cursor:pointer; border:none; transition:all 0.2s;
+  }
+  .btn-primary { background:var(--accent); color:#0d0f14; }
+  .btn-primary:hover { background:#4ade80; transform:translateY(-1px); }
+  .btn-ghost {
+    background:transparent; color:var(--muted);
+    border:1px solid var(--border);
+  }
+  .btn-ghost:hover { background:var(--surface2); color:var(--text); }
+  .main {
+    padding:32px; overflow-y:auto;
+    display:flex; flex-direction:column; gap:24px;
+  }
+  .page { display:none; flex-direction:column; gap:24px; }
+  .page.active { display:flex; animation:fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px; padding:24px;
+  }
+  .stats-row {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:16px;
+  }
+  .stat-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px; padding:22px;
+    position:relative; overflow:hidden;
+  }
+  .stat-card::before {
+    content:''; position:absolute;
+    top:0;left:0;right:0; height:2px;
+  }
+  .stat-card.green::before { background:var(--accent); }
+  .stat-card.blue::before  { background:var(--accent2); }
+  .stat-card.red::before   { background:var(--danger); }
+  .stat-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; font-weight:500; margin-bottom:10px; }
+  .stat-value { font-family:'Syne',sans-serif; font-size:26px; font-weight:700; line-height:1; margin-bottom:6px; }
+  .stat-value.green { color:var(--accent); }
+  .stat-value.blue  { color:var(--accent2); }
+  .stat-value.red   { color:var(--danger); }
+  .stat-change { font-size:12px; color:var(--muted); }
+  .section-header {
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;
+  }
+  .section-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; }
+  .section-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .tx-list { display:flex; flex-direction:column; gap:2px; }
+  .tx-item {
+    display:flex; align-items:center; gap:14px;
+    padding:13px 16px; border-radius:12px;
+    transition:background 0.15s; cursor:default;
+  }
+  .tx-item:hover { background:var(--surface2); }
+  .tx-icon {
+    width:38px; height:38px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:17px; flex-shrink:0;
+  }
+  .tx-info { flex:1; min-width:0; }
+  .tx-name { font-size:14px; font-weight:500; }
+  .tx-cat  { font-size:12px; color:var(--muted); margin-top:1px; }
+  .tx-amount { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; white-space:nowrap; }
+  .tx-amount.income  { color:var(--accent); }
+  .tx-amount.expense { color:var(--danger); }
+  .tx-date { font-size:11px; color:var(--muted); text-align:right; }
+  .budget-list { display:flex; flex-direction:column; gap:14px; }
+  .budget-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
+  .budget-name-row { display:flex; align-items:center; gap:8px; }
+  .budget-name { font-size:13px; font-weight:500; }
+  .budget-amounts { font-size:12px; color:var(--muted); }
+  .budget-amounts span { color:var(--text); font-weight:500; }
+  .budget-bar-bg { background:var(--surface2); border-radius:99px; height:6px; overflow:hidden; }
+  .budget-bar-fill { height:100%; border-radius:99px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .chart-container { position:relative; height:200px; }
+  .two-col   { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .goal-list { display:flex; flex-direction:column; gap:14px; }
+  .goal-item {
+    background:var(--surface2); border-radius:14px;
+    padding:18px; border:1px solid var(--border);
+    position:relative; overflow:hidden;
+  }
+  .goal-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+  .goal-emoji { font-size:24px; margin-bottom:4px; }
+  .goal-name { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
+  .goal-deadline { font-size:11px; color:var(--muted); margin-top:2px; }
+  .goal-pct { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; }
+  .goal-amounts { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .goal-amounts strong { color:var(--text); }
+  .goal-bar-bg { background:var(--bg); border-radius:99px; height:8px; overflow:hidden; }
+  .goal-bar-fill { height:100%; border-radius:99px; transition:width 1s cubic-bezier(0.4,0,0.2,1); }
+  .modal-overlay {
+    position:fixed; inset:0;
+    background:rgba(0,0,0,0.6);
+    backdrop-filter:blur(4px);
+    z-index:100; display:none;
+    align-items:center; justify-content:center;
+  }
+  .modal-overlay.open { display:flex; animation:fadeIn 0.2s ease; }
+  .modal {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:20px; padding:28px;
+    width:400px; max-width:95vw;
+  }
+  .modal-title { font-family:'Syne',sans-serif; font-size:18px; font-weight:700; margin-bottom:20px; }
+  .form-group { margin-bottom:14px; }
+  label { display:block; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; font-weight:500; margin-bottom:6px; }
+  input, select {
+    width:100%; background:var(--surface2);
+    border:1px solid var(--border); border-radius:10px;
+    padding:11px 14px; color:var(--text);
+    font-family:'DM Sans',sans-serif; font-size:14px;
+    transition:border-color 0.2s; outline:none;
+  }
+  input:focus, select:focus { border-color:var(--accent); }
+  select option { background:var(--surface2); }
+  .type-toggle { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:14px; }
+  .type-btn {
+    padding:10px; border-radius:10px;
+    border:1px solid var(--border);
+    background:transparent; color:var(--muted);
+    font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500;
+    cursor:pointer; transition:all 0.2s;
+  }
+  .type-btn.active.income { background:rgba(110,231,183,0.1); color:var(--accent); border-color:rgba(110,231,183,0.3); }
+  .type-btn.active.expense { background:rgba(248,113,113,0.1); color:var(--danger); border-color:rgba(248,113,113,0.3); }
+  .modal-footer { display:flex; gap:10px; margin-top:20px; }
+  .month-select {
+    background:var(--surface2); border:1px solid var(--border);
+    color:var(--text); padding:6px 12px;
+    border-radius:8px; font-size:13px;
+    font-family:'DM Sans',sans-serif; cursor:pointer; outline:none;
+  }
+  .empty { text-align:center; padding:40px 20px; color:var(--muted); }
+  .empty-icon { font-size:36px; margin-bottom:10px; }
+  .empty-text { font-size:14px; }
+  .tx-delete {
+    background:none; border:none; color:var(--muted);
+    cursor:pointer; font-size:13px; opacity:0;
+    transition:all 0.15s; padding:4px 8px; border-radius:6px;
+  }
+  .tx-item:hover .tx-delete { opacity:1; }
+  .tx-delete:hover { background:rgba(248,113,113,0.1); color:var(--danger); }
+  /* TOAST */
+  .toast {
+    position:fixed; bottom:24px; right:24px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:12px 18px;
+    font-size:13px; z-index:999;
+    display:none; align-items:center; gap:10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    animation: slideUp 0.3s ease;
+  }
+  .toast.show { display:flex; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  /* LOADING */
+  .spinner {
+    width:16px; height:16px;
+    border:2px solid var(--border);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation:spin 0.7s linear infinite;
+    display:inline-block;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  /* SYNC BADGE */
+  .sync-badge {
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:11px; color:var(--muted);
+    padding:4px 10px;
+    background:var(--surface2); border-radius:99px;
+    border:1px solid var(--border);
+  }
+  .sync-dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+  ::-webkit-scrollbar { width:5px; height:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:99px; }
+
+  /* MOBILE RESPONSIVE */
+  @media (max-width: 768px) {
+    .app { grid-template-columns:1fr; }
+    .sidebar { display:none; }
+    .stats-row { grid-template-columns:1fr 1fr; }
+    .two-col { grid-template-columns:1fr; }
+    .main { padding:16px; }
+    .header { padding:12px 16px; }
+    .stat-value { font-size:18px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP SCREEN ══════════════════════════════════════════════════════════ -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <div class="setup-logo">
+      <div class="setup-logo-dot"></div>
+      Budggt.
+    </div>
+    <div class="setup-sub">Hubungkan ke Supabase buat nyimpen data lo di cloud ☁️</div>
+
+    <div class="setup-step">
+      <strong>1. Buat project di Supabase</strong>
+      Daftar di <code>supabase.com</code> → New Project → tunggu selesai
+    </div>
+    <div class="setup-step">
+      <strong>2. Jalankan SQL ini di SQL Editor</strong>
+      Buka SQL Editor → paste query dari file <code>schema.sql</code> → Run
+    </div>
+    <div class="setup-step">
+      <strong>3. Masukkan credentials lo di bawah</strong>
+      Settings → API → copy Project URL & anon key
+    </div>
+
+    <div class="setup-divider">masukkan credentials</div>
+
+    <div class="form-group">
+      <label>Supabase Project URL</label>
+      <input type="text" id="setup-url" placeholder="https://xxxxxxxxxxxx.supabase.co">
+    </div>
+    <div class="form-group">
+      <label>Supabase Anon Key</label>
+      <input type="password" id="setup-key" placeholder="eyJhbGciOiJIUzI1NiIs...">
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:13px;font-size:15px;border-radius:12px" onclick="connectSupabase()">
+      Hubungkan & Mulai →
+    </button>
+    <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--muted)">
+      Credentials disimpan di browser lo aja, tidak dikirim ke mana-mana.
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP ═══════════════════════════════════════════════════════════════════ -->
+<div class="app" id="main-app" style="display:none">
+
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-dot"></div>Budggt.</div>
+    <div class="nav-label">Menu</div>
+    <div class="nav-item active"  onclick="navigate('dashboard')"><span class="nav-icon">⊞</span> Dashboard</div>
+    <div class="nav-item"         onclick="navigate('transaksi')"><span class="nav-icon">⇅</span> Transaksi</div>
+    <div class="nav-item"         onclick="navigate('budget')">   <span class="nav-icon">◎</span> Budget</div>
+    <div class="nav-item"         onclick="navigate('goals')">    <span class="nav-icon">◈</span> Goals</div>
+    <div class="nav-item"         onclick="navigate('laporan')">  <span class="nav-icon">▦</span> Laporan</div>
+    <div style="flex:1"></div>
+    <div class="sync-badge" id="sync-status">
+      <div class="sync-dot"></div> Tersinkronisasi
+    </div>
+    <div style="margin-top:8px;padding:12px;background:var(--surface2);border-radius:12px;border:1px solid var(--border)">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Bulan ini</div>
+      <div style="font-family:'Syne';font-size:13px;font-weight:700" id="sidebar-month">—</div>
+    </div>
+    <button class="btn btn-ghost" style="margin-top:8px;font-size:12px" onclick="logout()">⎋ Ganti Database</button>
+  </aside>
+
+  <header class="header">
+    <div class="header-title" id="header-title">Dashboard</div>
+    <div class="header-actions">
+      <select class="month-select" id="month-filter" onchange="render()">
+        <option value="2026-03">Maret 2026</option>
+        <option value="2026-02">Februari 2026</option>
+        <option value="2026-01">Januari 2026</option>
+        <option value="2025-12">Desember 2025</option>
+      </select>
+      <button class="btn btn-primary" onclick="openModal()">+ Tambah Transaksi</button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-row" id="stats-row"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="section-header">
+            <div><div class="section-title">Pengeluaran vs Pemasukan</div><div class="section-sub">6 bulan terakhir</div></div>
+          </div>
+          <div class="chart-container"><canvas id="chart-bar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-header">
+            <div><div class="section-title">Kategori Pengeluaran</div><div class="section-sub">Bulan ini</div></div>
+          </div>
+          <div class="chart-container" style="height:180px;display:flex;align-items:center;justify-content:center">
+            <canvas id="chart-donut" style="max-width:180px;max-height:180px"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Transaksi Terbaru</div>
+          <button class="btn btn-ghost" onclick="navigate('transaksi')">Lihat semua →</button>
+        </div>
+        <div class="tx-list" id="recent-tx"></div>
+      </div>
+    </div>
+
+    <!-- TRANSAKSI -->
+    <div class="page" id="page-transaksi">
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Semua Transaksi</div>
+          <span style="font-size:12px;color:var(--muted)" id="tx-count-label">0 transaksi</span>
+        </div>
+        <div class="tx-list" id="all-tx"></div>
+        <div class="empty" id="tx-empty" style="display:none">
+          <div class="empty-icon">📭</div>
+          <div class="empty-text">Belum ada transaksi bulan ini</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BUDGET -->
+    <div class="page" id="page-budget">
+      <div class="stats-row" id="budget-stats"></div>
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Budget per Kategori</div>
+        </div>
+        <div class="budget-list" id="budget-list"></div>
+      </div>
+    </div>
+
+    <!-- GOALS -->
+    <div class="page" id="page-goals">
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="openGoalModal()">+ Tambah Goal</button>
+      </div>
+      <div class="goal-list" id="goal-list"></div>
+    </div>
+
+    <!-- LAPORAN -->
+    <div class="page" id="page-laporan">
+      <div class="stats-row" id="laporan-stats"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="section-header"><div class="section-title">Tren Saldo</div></div>
+          <div class="chart-container"><canvas id="chart-line"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-header"><div class="section-title">Top Pengeluaran</div></div>
+          <div class="tx-list" id="top-spending"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header"><div class="section-title">Ringkasan Bulanan</div></div>
+        <div id="monthly-summary"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL TRANSAKSI -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Tambah Transaksi</div>
+    <div class="type-toggle">
+      <button class="type-btn income active" id="btn-income" onclick="setType('income')">📈 Pemasukan</button>
+      <button class="type-btn expense"       id="btn-expense" onclick="setType('expense')">📉 Pengeluaran</button>
+    </div>
+    <div class="form-group"><label>Deskripsi</label><input type="text" id="tx-desc" placeholder="misal: Gaji, Makan siang..."></div>
+    <div class="form-group"><label>Jumlah (Rp)</label><input type="number" id="tx-amount" placeholder="0"></div>
+    <div class="form-group">
+      <label>Kategori</label>
+      <select id="tx-cat">
+        <option value="Makanan">🍜 Makanan</option>
+        <option value="Transportasi">🚗 Transportasi</option>
+        <option value="Belanja">🛍️ Belanja</option>
+        <option value="Hiburan">🎮 Hiburan</option>
+        <option value="Tagihan">💡 Tagihan</option>
+        <option value="Kesehatan">💊 Kesehatan</option>
+        <option value="Gaji">💼 Gaji</option>
+        <option value="Lainnya">📦 Lainnya</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Tanggal</label><input type="date" id="tx-date"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeModal()">Batal</button>
+      <button class="btn btn-primary" style="flex:2" id="save-tx-btn" onclick="saveTx()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GOAL -->
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal">
+    <div class="modal-title">Tambah Goal Tabungan</div>
+    <div class="form-group"><label>Nama Goal</label><input type="text" id="goal-name" placeholder="misal: Liburan ke Bali"></div>
+    <div class="form-group"><label>Emoji</label><input type="text" id="goal-emoji" placeholder="🎯" maxlength="2" value="🎯"></div>
+    <div class="form-group"><label>Target (Rp)</label><input type="number" id="goal-target" placeholder="0"></div>
+    <div class="form-group"><label>Terkumpul (Rp)</label><input type="number" id="goal-current" placeholder="0"></div>
+    <div class="form-group"><label>Deadline</label><input type="date" id="goal-deadline"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeGoalModal()">Batal</button>
+      <button class="btn btn-primary" style="flex:2" id="save-goal-btn" onclick="saveGoal()">Simpan Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══ SUPABASE INIT ════════════════════════════════════════════════════════════
+let sb = null;
+let transactions = [];
+let goals = [];
+let txType = 'income';
+let chartBar = null, chartDonut = null, chartLine = null;
+
+const BUDGETS = {
+  'Makanan':      { budget:1500000, emoji:'🍜' },
+  'Transportasi': { budget:500000,  emoji:'🚗' },
+  'Belanja':      { budget:800000,  emoji:'🛍️' },
+  'Hiburan':      { budget:300000,  emoji:'🎮' },
+  'Tagihan':      { budget:2000000, emoji:'💡' },
+  'Kesehatan':    { budget:400000,  emoji:'💊' },
+  'Lainnya':      { budget:500000,  emoji:'📦' },
+};
+
+// ── Auto-connect if creds saved ──
+window.addEventListener('DOMContentLoaded', () => {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  if (url && key) {
+    document.getElementById('setup-url').value = url;
+    document.getElementById('setup-key').value = key;
+    initApp(url, key);
+  }
+
+  // Set today's date in modal
+  document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+
+  // Set sidebar month label
+  const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const now = new Date();
+  document.getElementById('sidebar-month').textContent = months[now.getMonth()] + ' ' + now.getFullYear();
+});
+
+async function connectSupabase() {
+  const url = document.getElementById('setup-url').value.trim();
+  const key = document.getElementById('setup-key').value.trim();
+  if (!url || !key) return showToast('⚠️ Isi URL dan Key dulu ya!', '#FBBF24');
+  initApp(url, key);
+}
+
+async function initApp(url, key) {
+  try {
+    sb = supabase.createClient(url, key);
+    // Test connection
+    const { error } = await sb.from('transactions').select('id').limit(1);
+    if (error) throw error;
+
+    localStorage.setItem('sb_url', url);
+    localStorage.setItem('sb_key', key);
+
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = 'grid';
+
+    await loadData();
+    render();
+    showToast('✅ Terhubung ke Supabase!', 'var(--accent)');
+  } catch(e) {
+    showToast('❌ Gagal konek: ' + (e.message || 'Cek URL & key lo'), 'var(--danger)');
+  }
+}
+
+function logout() {
+  localStorage.removeItem('sb_url');
+  localStorage.removeItem('sb_key');
+  location.reload();
+}
+
+// ══ DATA LAYER ═══════════════════════════════════════════════════════════════
+async function loadData() {
+  setSyncStatus('syncing');
+  const [txRes, goalRes] = await Promise.all([
+    sb.from('transactions').select('*').order('date', { ascending: false }),
+    sb.from('goals').select('*').order('created_at', { ascending: true }),
+  ]);
+  if (txRes.error)   console.error('TX error:', txRes.error);
+  if (goalRes.error) console.error('Goal error:', goalRes.error);
+  transactions = txRes.data   || [];
+  goals        = goalRes.data || [];
+  setSyncStatus('synced');
+}
+
+function setSyncStatus(s) {
+  const el = document.getElementById('sync-status');
+  if (s === 'syncing') {
+    el.innerHTML = '<div class="spinner"></div> Menyinkronkan...';
+  } else {
+    el.innerHTML = '<div class="sync-dot"></div> Tersinkronisasi';
+  }
+}
+
+// ══ UTILS ════════════════════════════════════════════════════════════════════
+const fmt = n => 'Rp ' + n.toLocaleString('id-ID');
+
+function getMonth() { return document.getElementById('month-filter').value; }
+
+function filteredTx() {
+  const m = getMonth();
+  return transactions.filter(t => t.date && t.date.startsWith(m));
+}
+
+function catColor(cat) {
+  const map = {
+    'Makanan':'#F472B6','Transportasi':'#60A5FA','Belanja':'#FBBF24',
+    'Hiburan':'#A78BFA','Tagihan':'#F87171','Kesehatan':'#34D399',
+    'Gaji':'#6EE7B7','Lainnya':'#9CA3AF',
+  };
+  return map[cat] || '#9CA3AF';
+}
+
+function showToast(msg, color = 'var(--text)') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.color = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ══ NAVIGATION ═══════════════════════════════════════════════════════════════
+const titles = { dashboard:'Dashboard', transaksi:'Transaksi', budget:'Budget', goals:'Goals & Tabungan', laporan:'Laporan' };
+
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  // simpler: match by text
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.trim().toLowerCase().includes(page.substring(0,5))) n.classList.add('active');
+  });
+  document.getElementById('header-title').textContent = titles[page];
+  render();
+}
+
+// ══ RENDER ═══════════════════════════════════════════════════════════════════
+function render() {
+  const txs = filteredTx();
+  const income  = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const balance = income - expense;
+
+  renderStats(income, expense, balance);
+  renderRecentTx(txs);
+  renderAllTx(txs);
+  renderBudget(txs, expense);
+  renderGoals();
+  renderLaporan(txs, income, expense, balance);
+  renderChartBar();
+  renderChartDonut(txs);
+  renderChartLine(txs);
+}
+
+function renderStats(income, expense, balance) {
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card green">
+      <div class="stat-label">Total Saldo</div>
+      <div class="stat-value green">${fmt(balance)}</div>
+      <div class="stat-change">Income − Pengeluaran</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Pemasukan</div>
+      <div class="stat-value blue">${fmt(income)}</div>
+      <div class="stat-change">Bulan ini</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Pengeluaran</div>
+      <div class="stat-value red">${fmt(expense)}</div>
+      <div class="stat-change">Bulan ini</div>
+    </div>
+  `;
+}
+
+function txHTML(t, showDelete = false) {
+  const emoji = {'Makanan':'🍜','Transportasi':'🚗','Belanja':'🛍️','Hiburan':'🎮','Tagihan':'💡','Kesehatan':'💊','Gaji':'💼','Lainnya':'📦'};
+  const bg = t.type==='income' ? 'rgba(110,231,183,0.1)' : `${catColor(t.cat)}18`;
+  const d = new Date(t.date);
+  const dateStr = d.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  return `
+    <div class="tx-item">
+      <div class="tx-icon" style="background:${bg}">${emoji[t.cat]||'📦'}</div>
+      <div class="tx-info">
+        <div class="tx-name">${t.description}</div>
+        <div class="tx-cat">${t.cat}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="tx-amount ${t.type}">${t.type==='income'?'+':'-'}${fmt(t.amount)}</div>
+        <div class="tx-date">${dateStr}</div>
+      </div>
+      ${showDelete ? `<button class="tx-delete" onclick="deleteTx('${t.id}')">✕</button>` : ''}
+    </div>`;
+}
+
+function renderRecentTx(txs) {
+  const sorted = [...txs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+  document.getElementById('recent-tx').innerHTML = sorted.length
+    ? sorted.map(t=>txHTML(t)).join('')
+    : '<div class="empty"><div class="empty-icon">📭</div><div class="empty-text">Belum ada transaksi</div></div>';
+}
+
+function renderAllTx(txs) {
+  const sorted = [...txs].sort((a,b)=>b.date.localeCompare(a.date));
+  const el = document.getElementById('all-tx');
+  const empty = document.getElementById('tx-empty');
+  document.getElementById('tx-count-label').textContent = sorted.length + ' transaksi';
+  if (sorted.length === 0) { el.innerHTML=''; empty.style.display='block'; }
+  else { empty.style.display='none'; el.innerHTML = sorted.map(t=>txHTML(t,true)).join(''); }
+}
+
+function renderBudget(txs, totalExpense) {
+  const totalBudget = Object.values(BUDGETS).reduce((s,b)=>s+b.budget,0);
+  const remaining = totalBudget - totalExpense;
+  document.getElementById('budget-stats').innerHTML = `
+    <div class="stat-card blue">
+      <div class="stat-label">Total Budget</div>
+      <div class="stat-value blue">${fmt(totalBudget)}</div><div class="stat-change">Bulan ini</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Terpakai</div>
+      <div class="stat-value red">${fmt(totalExpense)}</div>
+      <div class="stat-change">${totalBudget>0?Math.round(totalExpense/totalBudget*100):0}% dari budget</div>
+    </div>
+    <div class="stat-card ${remaining>=0?'green':'red'}">
+      <div class="stat-label">Sisa Budget</div>
+      <div class="stat-value ${remaining>=0?'green':'red'}">${fmt(Math.max(0,remaining))}</div>
+      <div class="stat-change">${remaining>=0?'Masih aman ✓':'Over budget!'}</div>
+    </div>`;
+
+  const expenses = {};
+  txs.filter(t=>t.type==='expense').forEach(t => expenses[t.cat]=(expenses[t.cat]||0)+t.amount);
+
+  document.getElementById('budget-list').innerHTML = Object.entries(BUDGETS).map(([cat,b])=>{
+    const spent = expenses[cat]||0;
+    const pct = Math.min(100, Math.round(spent/b.budget*100));
+    const color = pct>=100?'var(--danger)':pct>=80?'var(--accent4)':catColor(cat);
+    return `
+      <div class="budget-item">
+        <div class="budget-header">
+          <div class="budget-name-row">
+            <span>${b.emoji}</span>
+            <span class="budget-name">${cat}</span>
+          </div>
+          <div class="budget-amounts"><span>${fmt(spent)}</span> / ${fmt(b.budget)}</div>
+        </div>
+        <div class="budget-bar-bg">
+          <div class="budget-bar-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderGoals() {
+  const colors = ['#6EE7B7','#60A5FA','#F472B6','#FBBF24','#A78BFA'];
+  document.getElementById('goal-list').innerHTML = goals.length
+    ? goals.map((g,i)=>{
+        const pct = Math.min(100,Math.round(g.current/g.target*100));
+        const color = colors[i % colors.length];
+        const daysLeft = Math.ceil((new Date(g.deadline)-new Date())/86400000);
+        return `
+          <div class="goal-item">
+            <div class="goal-header">
+              <div>
+                <div class="goal-emoji">${g.emoji}</div>
+                <div class="goal-name">${g.name}</div>
+                <div class="goal-deadline">${daysLeft>0?daysLeft+' hari lagi':'Deadline lewat'} · ${new Date(g.deadline).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="goal-pct" style="color:${color}">${pct}%</div>
+                <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px;margin-top:6px" onclick="deleteGoal('${g.id}')">Hapus</button>
+              </div>
+            </div>
+            <div class="goal-amounts">Terkumpul: <strong>${fmt(g.current)}</strong> dari <strong>${fmt(g.target)}</strong></div>
+            <div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+          </div>`;
+      }).join('')
+    : '<div class="empty"><div class="empty-icon">🎯</div><div class="empty-text">Belum ada goal. Tambah goal pertamamu!</div></div>';
+}
+
+function renderLaporan(txs, income, expense, balance) {
+  document.getElementById('laporan-stats').innerHTML = `
+    <div class="stat-card green">
+      <div class="stat-label">Net Saving Rate</div>
+      <div class="stat-value green">${income>0?Math.round((income-expense)/income*100):0}%</div>
+      <div class="stat-change">Dari total pemasukan</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Rata-rata/hari</div>
+      <div class="stat-value blue">${fmt(Math.round(expense/30))}</div>
+      <div class="stat-change">Pengeluaran harian</div>
+    </div>
+    <div class="stat-card ${balance>=0?'green':'red'}">
+      <div class="stat-label">Status</div>
+      <div class="stat-value ${balance>=0?'green':'red'}">${balance>=0?'Surplus':'Defisit'}</div>
+      <div class="stat-change">${balance>=0?'Keuangan sehat 👍':'Pengeluaran > income'}</div>
+    </div>`;
+
+  const byCat={};
+  txs.filter(t=>t.type==='expense').forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amount);
+  const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const emoji={'Makanan':'🍜','Transportasi':'🚗','Belanja':'🛍️','Hiburan':'🎮','Tagihan':'💡','Kesehatan':'💊','Gaji':'💼','Lainnya':'📦'};
+  document.getElementById('top-spending').innerHTML = top.length
+    ? top.map(([cat,amt])=>`
+        <div class="tx-item">
+          <div class="tx-icon" style="background:${catColor(cat)}18">${emoji[cat]||'📦'}</div>
+          <div class="tx-info"><div class="tx-name">${cat}</div></div>
+          <div class="tx-amount expense">${fmt(amt)}</div>
+        </div>`).join('')
+    : '<div class="empty"><div class="empty-text">Tidak ada data</div></div>';
+
+  document.getElementById('monthly-summary').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center">
+      <div>
+        <div style="color:var(--muted);font-size:12px;margin-bottom:6px">Total Pemasukan</div>
+        <div style="font-family:'Syne';font-size:18px;font-weight:700;color:var(--accent)">${fmt(income)}</div>
+      </div>
+      <div>
+        <div style="color:var(--muted);font-size:12px;margin-bottom:6px">Total Pengeluaran</div>
+        <div style="font-family:'Syne';font-size:18px;font-weight:700;color:var(--danger)">${fmt(expense)}</div>
+      </div>
+      <div>
+        <div style="color:var(--muted);font-size:12px;margin-bottom:6px">Selisih</div>
+        <div style="font-family:'Syne';font-size:18px;font-weight:700;color:${balance>=0?'var(--accent)':'var(--danger)'}">${balance>=0?'+':''}${fmt(balance)}</div>
+      </div>
+    </div>`;
+}
+
+// ══ CHARTS ═══════════════════════════════════════════════════════════════════
+Chart.defaults.color = '#5b6380';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+function renderChartBar() {
+  const ctx = document.getElementById('chart-bar'); if(!ctx) return;
+  if(chartBar) chartBar.destroy();
+  chartBar = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Okt','Nov','Des','Jan','Feb','Mar'],
+      datasets:[
+        { label:'Pemasukan', data:[7200000,8100000,9500000,7800000,8500000,9500000], backgroundColor:'rgba(110,231,183,0.7)', borderRadius:6 },
+        { label:'Pengeluaran', data:[4500000,5200000,6800000,4900000,5100000,2920000], backgroundColor:'rgba(248,113,113,0.7)', borderRadius:6 }
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{ legend:{position:'top',labels:{usePointStyle:true,boxWidth:8}} },
+      scales:{
+        x:{grid:{color:'#252a3a'},ticks:{font:{size:11}}},
+        y:{grid:{color:'#252a3a'},ticks:{callback:v=>'Rp '+(v/1000000).toFixed(1)+'jt',font:{size:11}}}
+      }
+    }
+  });
+}
+
+function renderChartDonut(txs) {
+  const ctx = document.getElementById('chart-donut'); if(!ctx) return;
+  if(chartDonut) chartDonut.destroy();
+  const byCat={};
+  txs.filter(t=>t.type==='expense').forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amount);
+  const entries=Object.entries(byCat);
+  if(!entries.length) return;
+  chartDonut = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:entries.map(e=>e[0]),
+      datasets:[{data:entries.map(e=>e[1]),backgroundColor:entries.map(e=>catColor(e[0])),borderWidth:0,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:true,cutout:'65%',plugins:{legend:{position:'right',labels:{usePointStyle:true,boxWidth:8,font:{size:11}}}}}
+  });
+}
+
+function renderChartLine(txs) {
+  const ctx = document.getElementById('chart-line'); if(!ctx) return;
+  if(chartLine) chartLine.destroy();
+  const days=Array.from({length:23},(_,i)=>i+1);
+  const data=days.map(d=>{
+    const dayTxs=txs.filter(t=>new Date(t.date).getDate()<=d);
+    const inc=dayTxs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const exp=dayTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    return inc - exp;
+  });
+  chartLine = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:days,
+      datasets:[{label:'Saldo',data,borderColor:'#6EE7B7',backgroundColor:'rgba(110,231,183,0.06)',tension:0.4,fill:true,pointRadius:3,pointBackgroundColor:'#6EE7B7'}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#252a3a'},ticks:{font:{size:10}}},
+        y:{grid:{color:'#252a3a'},ticks:{callback:v=>(v/1000000).toFixed(1)+'jt',font:{size:10}}}
+      }
+    }
+  });
+}
+
+// ══ MODAL TRANSAKSI ══════════════════════════════════════════════════════════
+function openModal() { document.getElementById('modal').classList.add('open'); }
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+function setType(t) {
+  txType = t;
+  document.getElementById('btn-income').classList.toggle('active', t==='income');
+  document.getElementById('btn-expense').classList.toggle('active', t==='expense');
+}
+
+async function saveTx() {
+  const desc   = document.getElementById('tx-desc').value.trim();
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const cat    = document.getElementById('tx-cat').value;
+  const date   = document.getElementById('tx-date').value;
+  if (!desc || !amount || !date) return showToast('⚠️ Lengkapi semua field!','#FBBF24');
+
+  const btn = document.getElementById('save-tx-btn');
+  btn.innerHTML = '<span class="spinner"></span>';
+  btn.disabled = true;
+
+  const { data, error } = await sb.from('transactions').insert([{ type:txType, description:desc, amount, cat, date }]).select();
+  if (error) { showToast('❌ Gagal simpan: '+error.message,'var(--danger)'); }
+  else {
+    transactions.unshift(data[0]);
+    showToast('✅ Transaksi disimpan!','var(--accent)');
+    document.getElementById('tx-desc').value='';
+    document.getElementById('tx-amount').value='';
+    closeModal();
+    render();
+  }
+  btn.innerHTML='Simpan'; btn.disabled=false;
+}
+
+async function deleteTx(id) {
+  if (!confirm('Hapus transaksi ini?')) return;
+  const { error } = await sb.from('transactions').delete().eq('id', id);
+  if (error) { showToast('❌ Gagal hapus','var(--danger)'); return; }
+  transactions = transactions.filter(t=>t.id!=id);
+  showToast('🗑️ Transaksi dihapus','var(--muted)');
+  render();
+}
+
+// ══ MODAL GOAL ════════════════════════════════════════════════════════════════
+function openGoalModal() { document.getElementById('goal-modal').classList.add('open'); }
+function closeGoalModal() { document.getElementById('goal-modal').classList.remove('open'); }
+
+async function saveGoal() {
+  const name     = document.getElementById('goal-name').value.trim();
+  const emoji    = document.getElementById('goal-emoji').value.trim()||'🎯';
+  const target   = parseFloat(document.getElementById('goal-target').value);
+  const current  = parseFloat(document.getElementById('goal-current').value)||0;
+  const deadline = document.getElementById('goal-deadline').value;
+  if (!name || !target || !deadline) return showToast('⚠️ Lengkapi semua field!','#FBBF24');
+
+  const btn = document.getElementById('save-goal-btn');
+  btn.innerHTML='<span class="spinner"></span>'; btn.disabled=true;
+
+  const { data, error } = await sb.from('goals').insert([{ name, emoji, target, current, deadline }]).select();
+  if (error) { showToast('❌ Gagal simpan: '+error.message,'var(--danger)'); }
+  else {
+    goals.push(data[0]);
+    showToast('✅ Goal disimpan!','var(--accent)');
+    document.getElementById('goal-name').value='';
+    document.getElementById('goal-target').value='';
+    document.getElementById('goal-current').value='';
+    closeGoalModal();
+    render();
+  }
+  btn.innerHTML='Simpan Goal'; btn.disabled=false;
+}
+
+async function deleteGoal(id) {
+  if (!confirm('Hapus goal ini?')) return;
+  const { error } = await sb.from('goals').delete().eq('id', id);
+  if (error) { showToast('❌ Gagal hapus','var(--danger)'); return; }
+  goals = goals.filter(g=>g.id!=id);
+  showToast('🗑️ Goal dihapus','var(--muted)');
+  render();
+}
+
+// Close on overlay click
+document.getElementById('modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+document.getElementById('goal-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeGoalModal(); });
+</script>
+</body>
+</html>
